@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ciclo de un Reparto · Autocierre · El Jumillano</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c1a20;
+    --bg-grad:#0a151a;
+    --surface:#12242b;
+    --surface-2:#162c34;
+    --line:#27424c;
+    --line-soft:#1d343c;
+    --ink:#eaf1ee;
+    --ink-dim:#9fb3b6;
+    --ink-faint:#6a8085;
+    --agua:#37b6cb;        /* stock / llenos / agua */
+    --agua-soft:#1d4a55;
+    --senal:#e8a13c;       /* control / diferencias / atención */
+    --ok:#5fc48d;          /* cerrado / aprobado */
+    --falta:#e8704a;       /* faltante */
+    --radius:14px;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(120% 90% at 80% -10%, #143038 0%, var(--bg) 55%, var(--bg-grad) 100%);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100%;
+    display:flex;
+    flex-direction:column;
+  }
+  .wrap{
+    width:100%; max-width:1180px; margin:0 auto; padding:26px clamp(16px,4vw,40px) 16px;
+    flex:1; display:flex; flex-direction:column;
+  }
+
+  /* ---------- Header ---------- */
+  header{display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px}
+  .brand{display:flex; align-items:center; gap:12px}
+  .drop{width:30px;height:30px;flex:none}
+  .brand h1{
+    font-family:'Archivo';font-weight:800;font-size:clamp(17px,2.4vw,22px);
+    letter-spacing:-.01em;margin:0;line-height:1
+  }
+  .brand h1 span{color:var(--agua)}
+  .brand .sub{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint);margin-top:5px;font-weight:600}
+  .legend{display:flex; gap:7px; flex-wrap:wrap; align-items:center}
+  .syschip{
+    font-size:11px;font-weight:600;letter-spacing:.02em;
+    padding:5px 11px;border-radius:999px;border:1px solid var(--line);
+    color:var(--ink-faint); background:rgba(255,255,255,.015);
+    transition:all .35s ease; white-space:nowrap;
+  }
+  .syschip.on{color:var(--bg); background:var(--agua); border-color:var(--agua); box-shadow:0 0 0 3px rgba(55,182,203,.16)}
+
+  /* ---------- Stepper ---------- */
+  .stepper{display:flex; gap:0; margin-bottom:22px; position:relative}
+  .stp{
+    flex:1; cursor:pointer; border:none; background:none; padding:0; text-align:left;
+    position:relative; color:inherit; font-family:inherit;
+  }
+  .stp .bar{height:4px;border-radius:2px;background:var(--line-soft);overflow:hidden;margin-bottom:10px}
+  .stp .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--agua),#5fd4e6);transition:width .5s ease}
+  .stp.done .bar i{width:100%}
+  .stp.active .bar i{width:100%}
+  .stp .num{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--ink-faint);transition:color .3s}
+  .stp .lbl{display:block;font-size:12.5px;font-weight:600;color:var(--ink-dim);margin-top:2px;line-height:1.25;padding-right:10px;transition:color .3s}
+  .stp.active .num{color:var(--agua)}
+  .stp.active .lbl{color:var(--ink)}
+  .stp.done .num{color:var(--ink-dim)}
+  .stp:focus-visible{outline:2px solid var(--agua);outline-offset:3px;border-radius:4px}
+
+  /* ---------- Main card ---------- */
+  .stage{
+    flex:1; display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:stretch;
+    min-height:0;
+  }
+  .card{
+    background:linear-gradient(180deg,var(--surface) 0%,var(--surface-2) 100%);
+    border:1px solid var(--line); border-radius:var(--radius); padding:26px clamp(18px,2.6vw,30px);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  .anim{animation:rise .45s cubic-bezier(.2,.7,.3,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  .eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--senal)}
+  .step-title{font-family:'Archivo';font-weight:800;font-size:clamp(28px,4.4vw,40px);line-height:1.02;letter-spacing:-.02em;margin:9px 0 4px}
+  .step-title b{color:var(--agua);font-weight:800}
+  .who{display:flex;align-items:center;gap:9px;margin:14px 0 18px;flex-wrap:wrap}
+  .who .tag{font-size:12px;font-weight:600;padding:5px 11px;border-radius:8px;background:var(--agua-soft);color:#bfeef6;border:1px solid #2a5b66}
+  .who .arrow{color:var(--ink-faint);font-family:var(--mono);font-size:13px;font-weight:700}
+  .who .flow{font-size:12px;color:var(--ink-dim);font-family:var(--mono)}
+  .desc{font-size:15.5px;line-height:1.6;color:var(--ink-dim);max-width:46ch}
+  .novedad{
+    margin-top:auto; display:flex; gap:11px; align-items:flex-start;
+    background:rgba(232,161,60,.08); border:1px solid rgba(232,161,60,.32);
+    border-radius:10px; padding:13px 15px;
+  }
+  .novedad .dot{width:8px;height:8px;border-radius:50%;background:var(--senal);margin-top:6px;flex:none;box-shadow:0 0 0 4px rgba(232,161,60,.15)}
+  .novedad b{color:var(--senal);font-size:11px;letter-spacing:.14em;text-transform:uppercase;display:block;margin-bottom:3px}
+  .novedad p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink)}
+
+  /* ---------- Panel ---------- */
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .panel-head .ptitle{font-family:'Archivo';font-weight:700;font-size:15px;letter-spacing:.01em;display:flex;align-items:center;gap:9px}
+  .panel-head .ptitle svg{color:var(--agua)}
+  .panel-head .badge{font-size:11px;font-weight:700;font-family:var(--mono);padding:4px 9px;border-radius:6px;letter-spacing:.02em}
+  .badge.b-agua{background:var(--agua-soft);color:#bfeef6}
+  .badge.b-ok{background:rgba(95,196,141,.16);color:var(--ok)}
+  .badge.b-senal{background:rgba(232,161,60,.16);color:var(--senal)}
+
+  /* stock rows */
+  .prod{margin-bottom:20px}
+  .prod:last-child{margin-bottom:0}
+  .prod .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .prod .pname{font-weight:600;font-size:14px}
+  .prod .pname small{color:var(--ink-faint);font-weight:500;margin-left:6px}
+  .prod .ptot{font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+  .segbar{height:30px;border-radius:7px;background:#0c1c22;border:1px solid var(--line-soft);overflow:hidden;display:flex}
+  .segbar .seg{height:100%;display:flex;align-items:center;justify-content:flex-end;padding-right:9px;font-family:var(--mono);font-size:12px;font-weight:700;transition:width .55s cubic-bezier(.4,0,.2,1);white-space:nowrap;overflow:hidden}
+  .seg.lleno{background:linear-gradient(90deg,#2a8fa3,var(--agua));color:#05161a}
+  .seg.vacio{background:repeating-linear-gradient(135deg,#1a323a,#1a323a 6px,#16292f 6px,#16292f 12px);color:var(--ink-dim);justify-content:flex-end}
+  .keyrow{display:flex;gap:18px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft);font-size:12px}
+  .keyrow .k{display:flex;align-items:center;gap:7px;color:var(--ink-dim)}
+  .keyrow .sw{width:13px;height:13px;border-radius:3px}
+  .sw.lleno{background:var(--agua)}
+  .sw.vacio{background:repeating-linear-gradient(135deg,#1a323a,#1a323a 4px,#16292f 4px,#16292f 8px);border:1px solid var(--line)}
+
+  /* control table */
+  .ctrl{width:100%;border-collapse:collapse;font-size:13.5px}
+  .ctrl th{text-align:right;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);font-weight:700;padding:0 0 11px}
+  .ctrl th:first-child{text-align:left}
+  .ctrl td{padding:11px 0;border-top:1px solid var(--line-soft);text-align:right;font-family:var(--mono);font-weight:500}
+  .ctrl td:first-child{text-align:left;font-family:'Inter';font-weight:600}
+  .ctrl td.dif{font-weight:700}
+  .dif.zero{color:var(--ink-faint)}
+  .dif.neg{color:var(--falta)}
+  .dif.pos{color:var(--senal)}
+  .ctrl tr.flag td{background:rgba(232,161,60,.06)}
+  .ctrl-foot{margin-top:18px;display:flex;gap:10px;align-items:center}
+  .btn{font-family:'Inter';font-weight:600;font-size:13px;border-radius:8px;padding:9px 16px;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink);transition:all .2s}
+  .btn:hover{border-color:var(--agua);color:var(--agua)}
+  .btn.primary{background:var(--agua);border-color:var(--agua);color:#05161a}
+  .btn.primary:hover{background:#5fd4e6}
+  .btn:focus-visible{outline:2px solid var(--agua);outline-offset:2px}
+  .loopnote{font-size:12px;color:var(--ink-faint);line-height:1.4;margin-left:2px}
+
+  /* deposito */
+  .summary{display:flex;flex-direction:column;gap:1px;background:var(--line-soft);border-radius:10px;overflow:hidden;border:1px solid var(--line-soft)}
+  .srow{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;background:var(--surface-2);font-size:14px}
+  .srow .sl{color:var(--ink-dim)}
+  .srow .sv{font-family:var(--mono);font-weight:700}
+  .srow.total{background:var(--agua-soft)}
+  .srow.total .sl{color:#bfeef6;font-weight:600}
+  .srow.total .sv{color:#fff;font-size:18px}
+  .lockbar{margin-top:16px;display:flex;align-items:center;gap:10px;background:rgba(95,196,141,.07);border:1px solid rgba(95,196,141,.3);border-radius:10px;padding:12px 15px}
+  .lockbar svg{color:var(--ok);flex:none}
+  .lockbar div{font-size:13px;line-height:1.45}
+  .lockbar b{color:var(--ok)}
+
+  /* cuenta corriente */
+  .cc-amount{font-family:'Archivo';font-weight:900;font-size:46px;letter-spacing:-.02em;line-height:1}
+  .cc-amount.neg{color:var(--falta)}
+  .cc-label{font-size:12px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.12em;font-weight:700;margin-bottom:6px}
+  .gauge{margin:22px 0 6px}
+  .gauge .track{height:12px;border-radius:6px;background:#0c1c22;border:1px solid var(--line-soft);position:relative;overflow:hidden}
+  .gauge .fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--ok),var(--senal));width:0;transition:width .7s cubic-bezier(.3,.7,.3,1)}
+  .gauge .ticks{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;font-family:var(--mono);color:var(--ink-faint)}
+  .cc-state{margin-top:18px;display:flex;gap:11px;align-items:flex-start;border-radius:10px;padding:13px 15px;background:rgba(95,196,141,.07);border:1px solid rgba(95,196,141,.3)}
+  .cc-state.warn{background:rgba(232,161,60,.08);border-color:rgba(232,161,60,.32)}
+  .cc-state .ico{flex:none;margin-top:1px}
+  .cc-state b{display:block;font-size:13px;margin-bottom:2px}
+  .cc-state p{margin:0;font-size:12.5px;color:var(--ink-dim);line-height:1.45}
+  .ccc-row{display:flex;justify-content:space-between;font-size:13px;padding:9px 0;border-top:1px solid var(--line-soft)}
+  .ccc-row .l{color:var(--ink-dim)}
+  .ccc-row .v{font-family:var(--mono);font-weight:600}
+
+  /* ---------- Footer nav ---------- */
+  .nav{display:flex;align-items:center;justify-content:space-between;margin-top:18px;gap:14px}
+  .nav .dots{display:flex;gap:7px}
+  .nav .dot{width:8px;height:8px;border-radius:50%;background:var(--line);cursor:pointer;border:none;padding:0;transition:all .25s}
+  .nav .dot.on{background:var(--agua);width:22px;border-radius:5px}
+  .nbtn{display:flex;align-items:center;gap:8px;font-family:'Archivo';font-weight:600;font-size:14px;background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px 18px;cursor:pointer;transition:all .2s}
+  .nbtn:hover:not(:disabled){border-color:var(--agua);color:var(--agua)}
+  .nbtn:disabled{opacity:.32;cursor:not-allowed}
+  .nbtn:focus-visible{outline:2px solid var(--agua);outline-offset:2px}
+  .nbtn svg{width:16px;height:16px}
+  .khint{font-size:11px;color:var(--ink-faint);font-family:var(--mono)}
+
+  @media (max-width:860px){
+    .stage{grid-template-columns:1fr}
+    .stp .lbl{display:none}
+    .stp .num{font-size:13px}
+    .legend{display:none}
+    .khint{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg class="drop" viewBox="0 0 24 24" fill="none"><path d="M12 2C12 2 4 11 4 16a8 8 0 0016 0c0-5-8-14-8-14z" fill="#37b6cb" fill-opacity="0.18" stroke="#37b6cb" stroke-width="1.6"/><path d="M9 15a3 3 0 003 3" stroke="#37b6cb" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <div>
+        <h1>Ciclo de un Reparto · <span>Autocierre</span></h1>
+        <div class="sub">El Jumillano · Jmobile → Odoo → Expedición</div>
+      </div>
+    </div>
+    <div class="legend" id="legend">
+      <span class="syschip" data-sys="odoo">Odoo</span>
+      <span class="syschip" data-sys="jmobile">Jmobile</span>
+      <span class="syschip" data-sys="exped">App Expedición</span>
+      <span class="syschip" data-sys="minibank">Minibank</span>
+    </div>
+  </header>
+
+  <div class="stepper" id="stepper"></div>
+
+  <div class="stage">
+    <div class="card" id="leftCard"></div>
+    <div class="card" id="rightCard"></div>
+  </div>
+
+  <div class="nav">
+    <button class="nbtn" id="prev"><svg viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Anterior</button>
+    <div style="display:flex;align-items:center;gap:16px">
+      <div class="dots" id="dots"></div>
+      <span class="khint">← → para navegar</span>
+    </div>
+    <button class="nbtn" id="next">Siguiente<svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+</div>
+
+<script>
+const fmt = n => n.toLocaleString('es-AR');
+const money = n => '$ ' + Math.abs(n).toLocaleString('es-AR');
+
+const STOCK_MAX = {b20:120, b12:80, sif:60};
+const prods = [
+  {key:'b20', name:'Bidón 20 L', sub:'retornable'},
+  {key:'b12', name:'Bidón 12 L', sub:'retornable'},
+  {key:'sif', name:'Sifón / Soda', sub:'envase'},
+];
+
+const steps = [
+  {
+    eyebrow:'Arranque del día',
+    title:['Stock ','inicial'],
+    actor:'Repartidor', sys:['odoo','jmobile'],
+    flow:'Odoo → Jmobile', flowLabel:'consulta de carga',
+    desc:'Antes de salir, el repartidor acepta en Jmobile el stock de carga del camión —cantidad por producto— con los datos previamente consultados de Odoo.',
+    panel:'stock',
+    stock:{b20:[120,0], b12:[80,0], sif:[60,0]},
+  },
+  {
+    eyebrow:'Durante el recorrido',
+    title:['En ','ruta'],
+    actor:'Repartidor', sys:['jmobile','odoo'],
+    flow:'Jmobile ⇄ Odoo', flowLabel:'sync síncrono',
+    desc:'Se visitan clientes y se concretan ventas y retiros. La información de cada operación migra de forma síncrona desde Jmobile a Odoo a medida que ocurre.',
+    panel:'stock',
+    stock:{b20:[40,70], b12:[28,48], sif:[22,35]},
+  },
+  {
+    eyebrow:'Fin del día',
+    title:['Cierre de ','recorrido'],
+    actor:'Repartidor', sys:['jmobile','odoo'],
+    flow:'Jmobile → Odoo', flowLabel:'aviso de cierre',
+    desc:'Al cerrar el recorrido en Jmobile, el repartidor visualiza el detalle de stock actual del camión diferenciando llenos de vacíos por producto. El cierre dispara un aviso a Odoo de que el recorrido quedó cerrado.',
+    panel:'stock', emphasizeSplit:true,
+    stock:{b20:[40,70], b12:[28,48], sif:[22,35]},
+  },
+  {
+    eyebrow:'Llegada a fábrica',
+    title:['Control de ','entrada'],
+    actor:'Expedición', sys:['exped'],
+    flow:'App Expedición', flowLabel:'conteo + aprobación',
+    desc:'Expedición cuenta los llenos y vacíos y carga el conteo en la app de expedición. Después el repartidor aprueba. Si hay diferencias, expedición las ajusta hasta que el repartidor acepte y el proceso continúe.',
+    panel:'control',
+    novedad:{t:'En desarrollo', p:'App de expedición que está construyendo Gonza (~80%). Reemplaza el conteo manual fuera de sistema.'},
+  },
+  {
+    eyebrow:'Tras la aceptación',
+    title:['Resumen y ','depósito'],
+    actor:'Repartidor', sys:['exped','minibank'],
+    flow:'App Expedición → Minibank', flowLabel:'depósito en efectivo',
+    desc:'La misma app muestra el resumen del día con el detalle a depositar en Minibank. A diferencia del proceso actual, en esta instancia no se permiten ajustes.',
+    panel:'deposito',
+    novedad:{t:'Cambio vs. proceso actual', p:'El resumen queda bloqueado: nada se ajusta después de la aceptación del control de entrada.'},
+  },
+  {
+    eyebrow:'Liquidación',
+    title:['Cierre de ','reparto'],
+    actor:'Sistema', sys:['exped'],
+    flow:'Cuenta corriente', flowLabel:'por repartidor',
+    desc:'Con el depósito completado se cierra el reparto y la diferencia queda vinculada al responsable del reparto de ese día. Se arma una cuenta corriente por repartidor: al superar ciertos parámetros se generan vales y medidas disciplinarias.',
+    panel:'cuenta',
+    novedad:{t:'Mecanismo nuevo', p:'Trazabilidad de diferencias por persona, acumuladas en una cuenta corriente con umbrales que disparan vales.'},
+  },
+];
+
+// ---- control data (step 4) ----
+const control = [
+  {name:'Bidón 20 L', decL:40, decV:70, conL:40, conV:68},
+  {name:'Bidón 12 L', decL:28, decV:48, conL:28, conV:48},
+  {name:'Sifón / Soda', decL:22, decV:35, conL:22, conV:36},
+];
+// ---- deposito data (step 5) ----
+const deposito = {ventasEfectivo:1842500, ventasCtaCte:613000, retiros:0, aDepositar:1842500};
+// ---- cuenta corriente (step 6) ----
+const cuenta = {difDia:-3200, acumMes:-14600, umbralVale:-50000, repartidor:'Reparto 04 · M. Quiroga'};
+
+let cur = 0;
+const sysOrder = ['odoo','jmobile','exped','minibank'];
+
+// ----------------- render -----------------
+const stepperEl = document.getElementById('stepper');
+steps.forEach((s,i)=>{
+  const b=document.createElement('button');
+  b.className='stp'; b.setAttribute('aria-label','Etapa '+(i+1));
+  b.innerHTML=`<div class="bar"><i></i></div><span class="num">0${i+1}</span><span class="lbl">${s.title.join('')}</span>`;
+  b.onclick=()=>go(i);
+  stepperEl.appendChild(b);
+});
+const dotsEl=document.getElementById('dots');
+steps.forEach((s,i)=>{const d=document.createElement('button');d.className='dot';d.onclick=()=>go(i);dotsEl.appendChild(d);});
+
+function countUp(el, to){
+  const from = parseInt(el.dataset.v||'0',10);
+  if(from===to){el.textContent=fmt(to);return;}
+  const dur=550, t0=performance.now();
+  function tick(t){const k=Math.min(1,(t-t0)/dur);const v=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));el.textContent=fmt(v);if(k<1)requestAnimationFrame(tick);else el.dataset.v=to;}
+  el.dataset.v=to; requestAnimationFrame(tick);
+}
+
+function leftHTML(s){
+  const sysTags = `<span class="tag">${s.actor}</span><span class="arrow">·</span><span class="flow">${s.flow}</span>`;
+  const nov = s.novedad ? `<div class="novedad"><span class="dot"></span><div><b>${s.novedad.t}</b><p>${s.novedad.p}</p></div></div>` : '';
+  return `<div class="anim" style="display:flex;flex-direction:column;flex:1">
+    <div class="eyebrow">${s.eyebrow}</div>
+    <div class="step-title">${s.title[0]}<b>${s.title[1]}</b></div>
+    <div class="who">${sysTags}</div>
+    <p class="desc">${s.desc}</p>
+    ${nov}
+  </div>`;
+}
+
+function stockPanel(s){
+  const rows = prods.map(p=>{
+    const [l,v]=s.stock[p.key];
+    const max=STOCK_MAX[p.key];
+    const wl=(l/max*100), wv=(v/max*100);
+    return `<div class="prod">
+      <div class="top"><div class="pname">${p.name}<small>${p.sub}</small></div><div class="ptot">${l+v} / ${max}</div></div>
+      <div class="segbar">
+        <div class="seg lleno" style="width:${wl}%"><span class="cnt" data-to="${l}"></span></div>
+        <div class="seg vacio" style="width:${wv}%"><span class="cnt" data-to="${v}"></span></div>
+      </div>
+    </div>`;
+  }).join('');
+  const badge = s.emphasizeSplit
+    ? `<span class="badge b-senal">llenos vs. vacíos</span>`
+    : `<span class="badge b-agua">en camión</span>`;
+  return `<div class="anim" style="display:flex;flex-direction:column;flex:1">
+    <div class="panel-head"><div class="ptitle">${truckIcon()} Estado del camión</div>${badge}</div>
+    ${rows}
+    <div class="keyrow">
+      <span class="k"><span class="sw lleno"></span> Llenos</span>
+      <span class="k"><span class="sw vacio"></span> Vacíos</span>
+    </div>
+  </div>`;
+}
+
+function controlPanel(){
+  const rows = control.map(c=>{
+    const dV=c.conV-c.decV;
+    const cls = dV===0?'zero':(dV<0?'neg':'pos');
+    const sign = dV>0?'+':'';
+    const flag = dV!==0?'flag':'';
+    return `<tr class="${flag}"><td>${c.name}</td><td>${c.conL}</td><td>${c.conV}</td><td class="dif ${cls}">${dV===0?'—':sign+dV}</td></tr>`;
+  }).join('');
+  return `<div class="anim" style="display:flex;flex-direction:column;flex:1">
+    <div class="panel-head"><div class="ptitle">${truckIcon()} Control de entrada</div><span class="badge b-senal" id="ctrlBadge">2 diferencias</span></div>
+    <table class="ctrl">
+      <thead><tr><th>Producto</th><th>Llenos</th><th>Vacíos</th><th>Dif. vacíos</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="ctrl-foot" id="ctrlFoot">
+      <button class="btn" id="adjBtn">Ajustar diferencia</button>
+      <button class="btn primary" id="appBtn">Repartidor aprueba</button>
+    </div>
+    <p class="loopnote" id="loopNote" style="margin-top:14px">Si el repartidor no acepta, expedición ajusta y el control vuelve a contarse. El proceso no avanza hasta la aceptación.</p>
+  </div>`;
+}
+
+function depositoPanel(){
+  return `<div class="anim" style="display:flex;flex-direction:column;flex:1">
+    <div class="panel-head"><div class="ptitle">${cashIcon()} Resumen del día</div><span class="badge b-ok">aceptado</span></div>
+    <div class="summary">
+      <div class="srow"><span class="sl">Ventas en efectivo</span><span class="sv">${money(deposito.ventasEfectivo)}</span></div>
+      <div class="srow"><span class="sl">Ventas en cuenta corriente</span><span class="sv">${money(deposito.ventasCtaCte)}</span></div>
+      <div class="srow total"><span class="sl">A depositar en Minibank</span><span class="sv">${money(deposito.aDepositar)}</span></div>
+    </div>
+    <div class="lockbar">
+      ${lockIcon()}
+      <div><b>Sin ajustes.</b> El resumen quedó bloqueado tras la aceptación del control de entrada — a diferencia del proceso actual.</div>
+    </div>
+  </div>`;
+}
+
+function cuentaPanel(){
+  const dif=cuenta.acumMes, umbral=cuenta.umbralVale;
+  const pct=Math.min(100, Math.abs(dif)/Math.abs(umbral)*100);
+  const warn = Math.abs(dif) >= Math.abs(umbral)*0.7;
+  const state = Math.abs(dif)>=Math.abs(umbral)
+    ? {cls:'warn', t:'Supera el umbral · genera vale', p:'Se emite el vale correspondiente y se aplican las medidas definidas.'}
+    : warn
+      ? {cls:'warn', t:'Cerca del umbral', p:'El acumulado del mes se aproxima al límite que dispara vale.'}
+      : {cls:'', t:'Dentro de parámetros', p:'El acumulado del mes está por debajo del umbral de vale.'};
+  return `<div class="anim" style="display:flex;flex-direction:column;flex:1">
+    <div class="panel-head"><div class="ptitle">${ledgerIcon()} Cuenta corriente del repartidor</div><span class="badge b-agua">${cuenta.repartidor}</span></div>
+    <div class="cc-label">Acumulado del mes</div>
+    <div class="cc-amount neg">−${money(cuenta.acumMes)}</div>
+    <div class="gauge">
+      <div class="track"><div class="fill" id="ccFill"></div></div>
+      <div class="ticks"><span>$ 0</span><span>umbral de vale ${money(cuenta.umbralVale)}</span></div>
+    </div>
+    <div style="margin-top:8px">
+      <div class="ccc-row"><span class="l">Diferencia del reparto de hoy</span><span class="v" style="color:var(--falta)">${money(cuenta.difDia)} faltante</span></div>
+      <div class="ccc-row"><span class="l">Responsable del día</span><span class="v">${cuenta.repartidor.split('·')[1].trim()}</span></div>
+    </div>
+    <div class="cc-state ${state.cls}">
+      <span class="ico">${state.cls==='warn'?warnIcon():checkIcon()}</span>
+      <div><b style="color:${state.cls==='warn'?'var(--senal)':'var(--ok)'}">${state.t}</b><p>${state.p}</p></div>
+    </div>
+  </div>`;
+}
+
+function rightHTML(s){
+  if(s.panel==='stock') return stockPanel(s);
+  if(s.panel==='control') return controlPanel();
+  if(s.panel==='deposito') return depositoPanel();
+  if(s.panel==='cuenta') return cuentaPanel();
+}
+
+// ---- icons ----
+function truckIcon(){return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M2 7h11v8H2zM13 10h4l3 3v2h-7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="6" cy="17" r="1.6" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="17" r="1.6" stroke="currentColor" stroke-width="1.6"/></svg>`}
+function cashIcon(){return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="6" width="19" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.6"/></svg>`}
+function lockIcon(){return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 11V8a4 4 0 018 0v3" stroke="currentColor" stroke-width="1.7"/></svg>`}
+function ledgerIcon(){return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`}
+function checkIcon(){return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#5fc48d" stroke-width="1.6"/><path d="M8 12l2.5 2.5L16 9" stroke="#5fc48d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+function warnIcon(){return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 4l9 16H3z" stroke="#e8a13c" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 10v4M12 17v.01" stroke="#e8a13c" stroke-width="1.8" stroke-linecap="round"/></svg>`}
+
+// ----------------- nav -----------------
+function go(i){ if(i<0||i>=steps.length) return; cur=i; render(); }
+document.getElementById('prev').onclick=()=>go(cur-1);
+document.getElementById('next').onclick=()=>go(cur+1);
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' ' ){e.preventDefault();go(cur+1);}
+  if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}
+});
+
+function render(){
+  const s=steps[cur];
+  // stepper
+  [...stepperEl.children].forEach((b,i)=>{
+    b.classList.toggle('active',i===cur);
+    b.classList.toggle('done',i<cur);
+  });
+  [...dotsEl.children].forEach((d,i)=>d.classList.toggle('on',i===cur));
+  // legend
+  document.querySelectorAll('.syschip').forEach(c=>c.classList.toggle('on', s.sys.includes(c.dataset.sys)));
+  // cards
+  document.getElementById('leftCard').innerHTML=leftHTML(s);
+  document.getElementById('rightCard').innerHTML=rightHTML(s);
+  // animate stock counts
+  if(s.panel==='stock'){
+    setTimeout(()=>document.querySelectorAll('.seg .cnt').forEach(el=>countUp(el, parseInt(el.dataset.to,10))),40);
+  }
+  if(s.panel==='cuenta'){
+    const pct=Math.min(100, Math.abs(cuenta.acumMes)/Math.abs(cuenta.umbralVale)*100);
+    setTimeout(()=>{const f=document.getElementById('ccFill');if(f)f.style.width=pct+'%';},60);
+  }
+  if(s.panel==='control') wireControl();
+  // nav buttons
+  document.getElementById('prev').disabled=cur===0;
+  document.getElementById('next').disabled=cur===steps.length-1;
+}
+
+function wireControl(){
+  const adj=document.getElementById('adjBtn');
+  const app=document.getElementById('appBtn');
+  const badge=document.getElementById('ctrlBadge');
+  const note=document.getElementById('loopNote');
+  if(!adj) return;
+  adj.onclick=()=>{
+    document.querySelectorAll('.ctrl tbody tr').forEach(tr=>{
+      tr.classList.remove('flag');
+      const d=tr.querySelector('.dif');
+      d.className='dif zero'; d.textContent='—';
+    });
+    badge.className='badge b-ok'; badge.textContent='ajustado';
+    note.textContent='Expedición ajustó el conteo. Ahora el repartidor puede aprobar y el proceso avanza.';
+  };
+  app.onclick=()=>{
+    badge.className='badge b-ok'; badge.textContent='aprobado por repartidor';
+    note.textContent='Aprobado. El proceso continúa hacia el resumen y depósito.';
+    app.textContent='✓ Aprobado'; app.disabled=true; adj.disabled=true;
+  };
+}
+
+render();
+</script>
+</body>
+</html>
